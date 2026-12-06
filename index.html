@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#166534">
+<title>Quản lý tiền trọ</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#17211b;background:#f4f7f4;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}header{background:#14532d;color:white;padding:22px max(16px,calc((100% - 1050px)/2));}
+header h1{font-size:22px;margin:0 0 5px}header p{margin:0;color:#d1fae5;font-size:13px}
+main{max-width:1050px;margin:20px auto;padding:0 14px 40px}
+nav{display:flex;gap:8px;overflow:auto;margin-bottom:16px}
+button,.btn{border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:650;cursor:pointer;background:#166534;color:white}
+button.secondary{background:#e5eee7;color:#17452a}button.danger{background:#fee2e2;color:#991b1b}button:disabled{opacity:.45;cursor:not-allowed}
+.tab.active{background:#14532d;color:white}.tab{white-space:nowrap;background:#e5eee7;color:#17452a}
+.card{background:white;border:1px solid #e1e9e2;border-radius:16px;padding:17px;margin-bottom:14px;box-shadow:0 2px 8px #183b1e08}
+h2{font-size:18px;margin:0 0 14px}h3{font-size:15px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+label{display:block;font-size:13px;color:#526258;margin-bottom:5px}
+input,select{width:100%;padding:11px;border:1px solid #cbd8ce;border-radius:9px;font:inherit;background:white;color:#17211b}
+input[readonly]{background:#f1f5f2;color:#526258}
+.field{min-width:0}.muted{color:#64746a;font-size:13px}.small{font-size:12px;color:#64746a}
+.metric{background:#f2f7f3;border-radius:12px;padding:12px}.metric b{display:block;font-size:20px;margin-top:4px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #edf1ed}
+.row:last-child{border:0}.pill{font-size:12px;padding:4px 8px;border-radius:99px;background:#e5eee7;color:#14532d}
+.pill.warn{background:#fff1d6;color:#875400}.pill.red{background:#fee2e2;color:#991b1b}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e8eee9;white-space:nowrap}th{color:#526258;background:#f7faf7}
+.tablewrap{overflow:auto}.hidden{display:none!important}.total{font-size:25px;font-weight:800;color:#14532d}
+.notice{background:#eff6ff;color:#1e40af;border-radius:10px;padding:11px;font-size:13px;margin:10px 0}
+.warning{background:#fff7ed;color:#9a3412;border-radius:10px;padding:11px;font-size:13px;margin:10px 0}
+hr{border:0;border-top:1px solid #e8eee9;margin:15px 0}
+@media(max-width:620px){.grid,.grid3{grid-template-columns:1fr 1fr}.grid3 .metric:last-child{grid-column:span 2}.card{padding:14px}header{padding:18px 15px}}
+</style>
+</head>
+<body>
+<header><h1>Quản lý tiền trọ</h1><p>Lưu tự động trên thiết bị · Sao lưu JSON · Xuất Excel</p></header>
+<main>
+<nav>
+<button class="tab active" data-tab="bill">Tính hóa đơn</button>
+<button class="tab" data-tab="history">Lịch sử</button>
+<button class="tab" data-tab="people">Người thuê</button>
+<button class="tab" data-tab="backup">Sao lưu</button>
+</nav>
+<section id="bill">
+<div class="card">
+<h2>Tính tiền tháng</h2>
+<div class="grid">
+<div class="field"><label>Người thuê</label><select id="tenantSelect"></select></div>
+<div class="field"><label>Kỳ hóa đơn</label><input id="period" type="month"></div>
+</div>
+<div id="meterStatus" class="notice"></div>
+<div class="grid">
+<div class="field"><label>Điện kỳ trước (kWh) · đã khóa</label><input id="prevElec" readonly></div>
+<div class="field"><label>Nước kỳ trước (m³) · đã khóa</label><input id="prevWater" readonly></div>
+<div class="field"><label>Điện hiện tại (kWh)</label><input id="curElec" type="number" min="0" step="any" placeholder="Nhập chỉ số mới"></div>
+<div class="field"><label>Nước hiện tại (m³)</label><input id="curWater" type="number" min="0" step="any" placeholder="Nhập chỉ số mới"></div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="field"><label>Giá điện (nghìn đồng/kWh)</label><input id="rateElec" readonly></div>
+<div class="field"><label>Giá nước (nghìn đồng/m³)</label><input id="rateWater" readonly></div>
+</div>
+<div id="preview" class="card hidden" style="margin:14px 0 0;background:#f8fbf8"></div>
+<div class="actions"><button id="calcBtn">Tính tiền</button><button id="copyBtn" class="secondary" disabled>Copy nội dung gửi Zalo</button><button id="closeBtn" disabled>Chốt hóa đơn</button></div>
+<div id="billMessage" class="small" aria-live="polite"></div>
+</div>
+<div class="card">
+<h2>Khoản điều chỉnh kỳ sau</h2>
+<p class="muted">Dùng khi hóa đơn cũ có sai sót. Hóa đơn cũ không bị sửa; khoản điều chỉnh sẽ được cộng riêng vào hóa đơn kỳ sau.</p>
+<div class="grid">
+<div class="field"><label>Áp dụng cho kỳ</label><input id="adjustPeriod" type="month"></div>
+<div class="field"><label>Số tiền điều chỉnh (nghìn đồng)</label><input id="adjustAmount" type="number" step="any" placeholder="Có thể âm hoặc dương"></div>
+<div class="field" style="grid-column:1/-1"><label>Lý do</label><input id="adjustReason" placeholder="Ví dụ: Điều chỉnh chênh lệch tiền nước kỳ trước"></div>
+</div>
+<div class="actions"><button class="secondary" id="addAdjust">Lưu khoản điều chỉnh</button></div>
+<div id="adjustList" class="small"></div>
+</div>
+</section>
+
+<section id="history" class="hidden">
+<div class="card"><h2>Lịch sử hóa đơn</h2><div class="grid">
+<div><label>Lọc người thuê</label><select id="historyTenant"><option value="">Tất cả</option></select></div>
+<div><label>Lọc kỳ</label><input id="historyPeriod" type="month"></div>
+</div><div id="historyList" style="margin-top:12px"></div></div>
+</section>
+
+<section id="people" class="hidden">
+<div class="card"><h2>Hồ sơ người thuê</h2><div id="peopleList"></div></div>
+<div class="card"><h2>Khởi tạo / cấu hình hồ sơ</h2>
+<p class="muted">Chỉ số ban đầu chỉ thiết lập khi người thuê chưa có hóa đơn. Sau hóa đơn đầu tiên, chỉ số kỳ trước tự lấy từ hóa đơn gần nhất và không thể sửa tại đây.</p>
+<div class="grid">
+<div class="field"><label>Người thuê</label><select id="editTenant"></select></div>
+<div class="field"><label>Tiền nhà (nghìn đồng)</label><input id="rentInput" type="number" min="0" step="any"></div>
+<div class="field"><label>Tiền mạng (nghìn đồng)</label><input id="netInput" type="number" min="0" step="any"></div>
+<div class="field"><label>Giá điện (nghìn đồng/kWh)</label><input id="elecRateInput" type="number" min="0" step="any"></div>
+<div class="field"><label>Giá nước (nghìn đồng/m³)</label><input id="waterRateInput" type="number" min="0" step="any"></div>
+<div class="field"><label>Điện ban đầu (kWh)</label><input id="initialElec" type="number" min="0" step="any"></div>
+<div class="field"><label>Nước ban đầu (m³)</label><input id="initialWater" type="number" min="0" step="any"></div>
+</div><div class="actions"><button id="savePerson">Lưu hồ sơ</button></div><div id="personMessage" class="small"></div>
+</div>
+</section>
+
+<section id="backup" class="hidden">
+<div class="card"><h2>Sao lưu và khôi phục</h2>
+<p class="muted">JSON là bản sao lưu đầy đủ để khôi phục. Nên tải về định kỳ và cất thêm một bản ở nơi khác.</p>
+<div class="actions"><button id="exportJson">Tải bản sao lưu JSON</button><button class="secondary" id="importJsonBtn">Khôi phục từ JSON</button><input id="importJson" class="hidden" type="file" accept=".json,application/json"></div>
+<hr><h3>Xuất sổ Excel</h3><p class="muted">Excel gồm các sheet tổng quan, từng người thuê, lịch sử hóa đơn và điều chỉnh.</p>
+<div class="actions"><button id="exportExcel">Xuất Excel (.xlsx)</button></div>
+<div id="backupMessage" class="small" style="margin-top:10px"></div>
+<div class="warning">Khôi phục JSON sẽ thay thế toàn bộ dữ liệu hiện có trên thiết bị này. Hãy xuất bản sao lưu hiện tại trước khi khôi phục.</div>
+</div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const DB_NAME='quanLyTienTroDB', DB_VERSION=1;
+let db, currentPreview=null;
+const $=id=>document.getElementById(id);
+const defaultPeople=[
+{id:'van_anh',name:'Vân Anh',rent:2500,internet:50,electricityRate:3.5,waterRate:24,initialElectricity:null,initialWater:null,active:true},
+{id:'dat',name:'Đạt',rent:1600,internet:0,electricityRate:3.5,waterRate:24,initialElectricity:null,initialWater:null,active:true},
+{id:'linh',name:'Linh',rent:1600,internet:0,electricityRate:3.5,waterRate:24,initialElectricity:null,initialWater:null,active:true}
+];
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;
+if(!d.objectStoreNames.contains('people'))d.createObjectStore('people',{keyPath:'id'});
+if(!d.objectStoreNames.contains('invoices')){const s=d.createObjectStore('invoices',{keyPath:'id'});s.createIndex('tenantPeriod',['tenantId','period'],{unique:true});}
+if(!d.objectStoreNames.contains('adjustments'))d.createObjectStore('adjustments',{keyPath:'id'});
+if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'key'});
+};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+function reqPromise(req){return new Promise((res,rej)=>{req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});}
+function all(store){return reqPromise(db.transaction(store).objectStore(store).getAll());}
+function get(store,key){return reqPromise(db.transaction(store).objectStore(store).get(key));}
+function put(store,value){return new Promise((resolve,reject)=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).put(value);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
+function money(n){return Math.floor(n).toLocaleString('vi-VN')+'k';}
+function num(id){const v=$(id).value;return v===''?null:Number(v);}
+function monthNow(){return new Date().toISOString().slice(0,7);}
+function fmt(v){return v==null?'Chưa thiết lập':String(v);}
+function tenant(){return peopleCache.find(p=>p.id===$('tenantSelect').value);}
+let peopleCache=[],invoiceCache=[],adjustCache=[];
+async function refresh(){peopleCache=await all('people');invoiceCache=await all('invoices');adjustCache=await all('adjustments');renderAll();}
+function latestInvoice(personId){return invoiceCache.filter(x=>x.tenantId===personId).sort((a,b)=>b.period.localeCompare(a.period))[0]||null;}
+function previousMeters(p){const last=latestInvoice(p.id);return last?{electricity:last.meter.electricityCurrent,water:last.meter.waterCurrent}:{electricity:p.initialElectricity,water:p.initialWater};}
+function renderSelects(){const opts=peopleCache.filter(p=>p.active).map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+const old=$('tenantSelect').value; $('tenantSelect').innerHTML=opts; if(peopleCache.some(p=>p.id===old))$('tenantSelect').value=old;
+$('editTenant').innerHTML=peopleCache.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+$('historyTenant').innerHTML='<option value="">Tất cả</option>'+peopleCache.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderBill(){const p=tenant();if(!p)return;const prev=previousMeters(p);$('prevElec').value=fmt(prev.electricity);$('prevWater').value=fmt(prev.water);
+$('rateElec').value=p.electricityRate;$('rateWater').value=p.waterRate;
+const locked=invoiceCache.some(x=>x.tenantId===p.id&&x.period===$('period').value);
+$('meterStatus').textContent=prev.electricity==null||prev.water==null?'Chưa khởi tạo chỉ số ban đầu. Vào mục Người thuê để nhập chỉ số điện và nước kỳ trước.':locked?'Kỳ này đã chốt hóa đơn. Không thể chốt trùng.':'Chỉ số kỳ trước được khóa. Chỉ nhập chỉ số hiện tại.';
+$('curElec').disabled=$('curWater').disabled=locked;$('calcBtn').disabled=locked;$('closeBtn').disabled=true;$('copyBtn').disabled=true;$('preview').classList.add('hidden');currentPreview=null;
+renderAdjustments();}
+function calculate(){const p=tenant(),prev=previousMeters(p),ce=num('curElec'),cw=num('curWater'),period=$('period').value;
+if(!period||prev.electricity==null||prev.water==null){alert('Hãy chọn kỳ và khởi tạo đủ chỉ số ban đầu.');return;}
+if(ce==null||cw==null||ce<prev.electricity||cw<prev.water){alert('Chỉ số hiện tại phải được nhập và không nhỏ hơn chỉ số kỳ trước.');return;}
+if(invoiceCache.some(x=>x.tenantId===p.id&&x.period===period)){alert('Người này đã có hóa đơn trong kỳ.');return;}
+const eu=ce-prev.electricity,wu=cw-prev.water,elec=eu*p.electricityRate,water=wu*p.waterRate;
+const adjustments=adjustCache.filter(a=>a.tenantId===p.id&&a.period===period&&!a.applied);
+const adjustmentTotal=adjustments.reduce((s,a)=>s+a.amount,0);
+const total=Math.floor(elec+water+p.rent+p.internet+adjustmentTotal);
+currentPreview={tenantId:p.id,period,meter:{electricityPrevious:prev.electricity,electricityCurrent:ce,electricityUsed:eu,waterPrevious:prev.water,waterCurrent:cw,waterUsed:wu},prices:{electricity:p.electricityRate,water:p.waterRate},fees:{rent:p.rent,internet:p.internet},breakdown:{electricity:elec,water,adjustment:adjustmentTotal},adjustmentIds:adjustments.map(a=>a.id),total};
+$('preview').innerHTML=`<h3>Hóa đơn dự kiến · ${escapeHtml(p.name)}</h3>
+<div class="row"><span>Điện ${eu} × ${p.electricityRate}</span><b>${money(elec)}</b></div>
+<div class="row"><span>Nước ${wu} × ${p.waterRate}</span><b>${money(water)}</b></div>
+${p.internet?`<div class="row"><span>Tiền mạng</span><b>${money(p.internet)}</b></div>`:''}
+<div class="row"><span>Tiền nhà</span><b>${money(p.rent)}</b></div>
+${adjustmentTotal?`<div class="row"><span>Điều chỉnh kỳ trước</span><b>${money(adjustmentTotal)}</b></div>`:''}
+<div class="row"><b>Tổng cộng</b><span class="total">${money(total)}</span></div>`;
+$('preview').classList.remove('hidden');$('closeBtn').disabled=false;$('copyBtn').disabled=false;$('billMessage').textContent='Có thể sao chép nội dung để gửi Zalo. Kiểm tra kỹ chỉ số trước khi chốt.';}
+async function closeInvoice(){if(!currentPreview)return;const x=currentPreview,p=tenant();if(!confirm(`Chốt hóa đơn ${x.period} cho ${p.name} với tổng ${money(x.total)}? Hóa đơn sẽ không thể sửa.`))return;
+const invoice={...x,id:x.tenantId+'_'+x.period,status:'unpaid',closedAt:new Date().toISOString()};
+const tx=db.transaction(['invoices','adjustments'],'readwrite');tx.objectStore('invoices').add(invoice);
+for(const id of x.adjustmentIds){const req=tx.objectStore('adjustments').get(id);req.onsuccess=()=>{if(req.result){req.result.applied=true;req.result.appliedInvoiceId=invoice.id;tx.objectStore('adjustments').put(req.result);}};}
+await new Promise((res,rej)=>{tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error);});
+$('curElec').value='';$('curWater').value='';currentPreview=null;await refresh();$('billMessage').textContent='Đã chốt hóa đơn và cập nhật chỉ số kỳ trước.';}
+
+function buildShareText(x){
+ const p=peopleCache.find(z=>z.id===x.tenantId);
+ const lines=[
+  `Hóa đơn tiền trọ tháng ${x.period} - ${p?.name||x.tenantId}`,
+  `Tiền điện ${x.meter.electricityUsed}x${x.prices.electricity}= ${Math.floor(x.breakdown.electricity)}k`,
+  `Tiền nước ${x.meter.waterUsed}x${x.prices.water}= ${Math.floor(x.breakdown.water)}k`
+ ];
+ if(x.fees.internet)lines.push(`Tiền mạng ${Math.floor(x.fees.internet)}k`);
+ lines.push(`Tiền nhà ${Math.floor(x.fees.rent)}k`);
+ if(x.breakdown.adjustment)lines.push(`Điều chỉnh ${Math.floor(x.breakdown.adjustment)}k`);
+ lines.push(`Tổng ${Math.floor(x.total)}k`);
+ return lines.join('\n');
+}
+async function copyShareText(){
+ if(!currentPreview)return;
+ const text=buildShareText(currentPreview);
+ try{
+  if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);}
+  else{
+   const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();
+   const ok=document.execCommand('copy');area.remove();if(!ok)throw new Error('Trình duyệt không cho phép sao chép.');
+  }
+  $('billMessage').textContent='Đã copy nội dung hóa đơn. Anh chỉ cần mở Zalo và dán vào tin nhắn.';
+ }catch(e){$('billMessage').textContent='Không copy tự động được. Anh thử mở website bằng HTTPS hoặc chọn và sao chép nội dung thủ công.';}
+}
+
+function renderAdjustments(){const p=tenant();if(!p)return;const arr=adjustCache.filter(a=>a.tenantId===p.id&&!a.applied);
+$('adjustList').innerHTML=arr.length?arr.map(a=>`<div class="row"><span>${a.period} · ${escapeHtml(a.reason)}</span><b>${money(a.amount)}</b></div>`).join(''):'Không có khoản điều chỉnh đang chờ.';}
+async function addAdjustment(){const p=tenant(),period=$('adjustPeriod').value,amount=num('adjustAmount'),reason=$('adjustReason').value.trim();if(!period||amount==null||!reason){alert('Nhập đủ kỳ, số tiền và lý do.');return;}
+await put('adjustments',{id:crypto.randomUUID(),tenantId:p.id,period,amount,reason,createdAt:new Date().toISOString(),applied:false});$('adjustAmount').value='';$('adjustReason').value='';await refresh();$('billMessage').textContent='Đã lưu khoản điều chỉnh riêng cho kỳ đã chọn.';}
+function renderHistory(){const person=$('historyTenant').value,period=$('historyPeriod').value;const rows=invoiceCache.filter(x=>(!person||x.tenantId===person)&&(!period||x.period===period)).sort((a,b)=>b.period.localeCompare(a.period));
+$('historyList').innerHTML=rows.length?rows.map(x=>{const p=peopleCache.find(z=>z.id===x.tenantId);return `<div class="row"><div><b>${escapeHtml(p?.name||x.tenantId)} · ${x.period}</b><div class="small">Điện ${x.meter.electricityPrevious} → ${x.meter.electricityCurrent} · Nước ${x.meter.waterPrevious} → ${x.meter.waterCurrent}</div><div class="small">${new Date(x.closedAt).toLocaleString('vi-VN')}</div></div><div style="text-align:right"><b>${money(x.total)}</b><br><button class="secondary" data-paid="${x.id}">${x.status==='paid'?'Đã trả':'Chưa trả'}</button></div></div>`}).join(''):'Chưa có hóa đơn phù hợp.';
+$('historyList').querySelectorAll('[data-paid]').forEach(b=>b.onclick=async()=>{const inv=invoiceCache.find(x=>x.id===b.dataset.paid);inv.status=inv.status==='paid'?'unpaid':'paid';inv.paidAt=inv.status==='paid'?new Date().toISOString():null;await put('invoices',inv);await refresh();});}
+function renderPeople(){ $('peopleList').innerHTML=peopleCache.map(p=>{const m=previousMeters(p);return `<div class="row"><div><b>${escapeHtml(p.name)}</b><div class="small">Nhà ${money(p.rent)} · Mạng ${money(p.internet)} · Điện kỳ trước ${fmt(m.electricity)} · Nước kỳ trước ${fmt(m.water)}</div></div><span class="pill">${p.active?'Đang thuê':'Ngừng thuê'}</span></div>`}).join('');}
+function loadPersonForm(){const p=peopleCache.find(x=>x.id===$('editTenant').value);if(!p)return;const hasInvoice=invoiceCache.some(x=>x.tenantId===p.id);
+$('rentInput').value=p.rent;$('netInput').value=p.internet;$('elecRateInput').value=p.electricityRate;$('waterRateInput').value=p.waterRate;
+$('initialElec').value=p.initialElectricity??'';$('initialWater').value=p.initialWater??'';
+$('initialElec').disabled=$('initialWater').disabled=hasInvoice;$('personMessage').textContent=hasInvoice?'Chỉ số ban đầu đã được khóa vì hồ sơ đã có hóa đơn.':'Có thể thiết lập chỉ số công tơ ban đầu trước hóa đơn đầu tiên.';}
+async function savePerson(){const p=peopleCache.find(x=>x.id===$('editTenant').value);const has=invoiceCache.some(x=>x.tenantId===p.id);
+const rent=num('rentInput'),net=num('netInput'),er=num('elecRateInput'),wr=num('waterRateInput'),ie=num('initialElec'),iw=num('initialWater');
+if([rent,net,er,wr].some(x=>x==null||x<0)||(!has&&(ie==null||iw==null||ie<0||iw<0))){alert('Nhập đủ các khoản phí và chỉ số ban đầu hợp lệ.');return;}
+p.rent=rent;p.internet=net;p.electricityRate=er;p.waterRate=wr;if(!has){p.initialElectricity=ie;p.initialWater=iw;}await put('people',p);await refresh();$('personMessage').textContent='Đã lưu hồ sơ.';}
+function renderAll(){renderSelects();renderBill();renderPeople();renderHistory();loadPersonForm();}
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+async function exportJSON(){const data={app:'quan-ly-tien-tro',schemaVersion:1,exportedAt:new Date().toISOString(),people:peopleCache,invoices:invoiceCache,adjustments:adjustCache};download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'sao-luu-tien-tro-'+monthNow()+'.json');$('backupMessage').textContent='Đã tạo bản sao lưu JSON.';}
+async function importJSON(file){try{const data=JSON.parse(await file.text());if(data.app!=='quan-ly-tien-tro'||data.schemaVersion!==1||!Array.isArray(data.people)||!Array.isArray(data.invoices)||!Array.isArray(data.adjustments))throw Error('Cấu trúc file không hợp lệ.');
+if(!confirm('Khôi phục sẽ thay thế toàn bộ dữ liệu hiện tại. Anh đã sao lưu dữ liệu cũ chưa?'))return;
+const tx=db.transaction(['people','invoices','adjustments'],'readwrite');for(const s of ['people','invoices','adjustments'])tx.objectStore(s).clear();
+data.people.forEach(x=>tx.objectStore('people').put(x));data.invoices.forEach(x=>tx.objectStore('invoices').put(x));data.adjustments.forEach(x=>tx.objectStore('adjustments').put(x));
+await new Promise((r,j)=>{tx.oncomplete=r;tx.onerror=()=>j(tx.error);tx.onabort=()=>j(tx.error);});await refresh();$('backupMessage').textContent='Khôi phục dữ liệu thành công.';
+}catch(e){alert('Không thể khôi phục: '+e.message);}}
+function exportExcel(){if(!window.XLSX){alert('Không tải được thư viện Excel. Kiểm tra kết nối mạng rồi thử lại.');return;}
+const wb=XLSX.utils.book_new();const summary=peopleCache.map(p=>({Nguoi_thue:p.name,Tien_nha:p.rent,Tien_mang:p.internet,So_hoa_don:invoiceCache.filter(x=>x.tenantId===p.id).length,Tong_tien:invoiceCache.filter(x=>x.tenantId===p.id).reduce((s,x)=>s+x.total,0),Chua_thanh_toan:invoiceCache.filter(x=>x.tenantId===p.id&&x.status!=='paid').reduce((s,x)=>s+x.total,0)}));
+XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(summary),'Tong_quan');
+for(const p of peopleCache){const rows=invoiceCache.filter(x=>x.tenantId===p.id).map(x=>({Ky:x.period,Dien_truoc:x.meter.electricityPrevious,Dien_moi:x.meter.electricityCurrent,Dien_tieu_thu:x.meter.electricityUsed,Nuoc_truoc:x.meter.waterPrevious,Nuoc_moi:x.meter.waterCurrent,Nuoc_tieu_thu:x.meter.waterUsed,Tien_dien:x.breakdown.electricity,Tien_nuoc:x.breakdown.water,Tien_nha:x.fees.rent,Tien_mang:x.fees.internet,Dieu_chinh:x.breakdown.adjustment,Tong:x.total,Trang_thai:x.status==='paid'?'Da tra':'Chua tra',Ngay_chot:x.closedAt}));XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),p.id.slice(0,31));}
+const history=invoiceCache.map(x=>({Nguoi_thue:peopleCache.find(p=>p.id===x.tenantId)?.name||x.tenantId,Ky:x.period,Tong:x.total,Trang_thai:x.status,Ngay_chot:x.closedAt}));XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(history),'Lich_su');
+const adj=adjustCache.map(a=>({Nguoi_thue:peopleCache.find(p=>p.id===a.tenantId)?.name||a.tenantId,Ky_ap_dung:a.period,So_tien:a.amount,Ly_do:a.reason,Da_ap_dung:a.applied?'Co':'Chua'}));XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(adj),'Dieu_chinh');
+XLSX.writeFile(wb,'so-tien-tro-'+monthNow()+'.xlsx');$('backupMessage').textContent='Đã xuất file Excel.';}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));['bill','history','people','backup'].forEach(id=>$(id).classList.toggle('hidden',id!==b.dataset.tab));});
+$('tenantSelect').onchange=renderBill;$('period').onchange=renderBill;$('calcBtn').onclick=calculate;$('copyBtn').onclick=copyShareText;$('closeBtn').onclick=closeInvoice;
+$('addAdjust').onclick=addAdjustment;$('historyTenant').onchange=renderHistory;$('historyPeriod').onchange=renderHistory;
+$('editTenant').onchange=loadPersonForm;$('savePerson').onclick=savePerson;
+$('exportJson').onclick=exportJSON;$('importJsonBtn').onclick=()=>$('importJson').click();$('importJson').onchange=e=>{if(e.target.files[0])importJSON(e.target.files[0]);e.target.value='';};$('exportExcel').onclick=exportExcel;
+(async()=>{try{db=await openDB();const existing=await all('people');if(!existing.length){for(const p of defaultPeople)await put('people',p);}
+$('period').value=monthNow();$('adjustPeriod').value=monthNow();await refresh();}catch(e){alert('Không thể mở kho dữ liệu trên trình duyệt: '+e.message);}})();
+</script>
+</body>
+</html>
